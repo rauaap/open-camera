@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
 
 android {
     compileSdk = 36
+    buildToolsVersion = '36.0.0' // pin to the version installed in the build image (avoids auto-downloading the AGP default into a read-only SDK dir)
     compileOptions.encoding = 'UTF-8'
 
     defaultConfig {
