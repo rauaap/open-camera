@@ -124,6 +124,27 @@
         android:background="@color/seekbar_background"
         />
 
+    <!-- n.b., position/rotation set programmatically in MainUI.setupUI() -->
+    <Button
+        android:id="@+id/zoom_reset_button"
+        android:contentDescription="@string/zoom_reset_description"
+        android:text="@string/zoom_reset"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:textColor="#ffffffff"
+        android:textSize="14sp"
+        android:textAllCaps="false"
+        android:background="@color/seekbar_background"
+        android:onClick="clickedZoomReset"
+        android:visibility="gone"
+        />
+
     <!-- n.b., layout_marginLeft set programmatically in DrawPreview -->
     <SeekBar
         android:id="@+id/focus_seekbar"

@@ -714,6 +714,23 @@ public class MainUI {
             int margin = (int) (20 * scale + 0.5f); // convert dps to pixels
             setFixedRotation(main_activity.findViewById(R.id.zoom_seekbar), 0, navigation_gap_reverse_landscape_align_parent_bottom, margin+navigation_gap, navigation_gap_landscape_align_parent_bottom);
 
+            // zoom reset "1x" button: the seekbar is rotated per orientation via setFixedRotation
+            // (a render transform that doesn't move its layout box), so we can't anchor the button
+            // to it with RelativeLayout rules. Instead position it from the seekbar's actual
+            // on-screen geometry (see positionZoomResetButton), keeping the button itself upright.
+            view = main_activity.findViewById(R.id.zoom_reset_button);
+            layoutParams = (RelativeLayout.LayoutParams)view.getLayoutParams();
+            layoutParams.addRule(align_parent_left, 0);
+            layoutParams.addRule(align_parent_right, 0);
+            layoutParams.addRule(align_parent_top, 0);
+            layoutParams.addRule(align_parent_bottom, 0);
+            layoutParams.addRule(above, 0);
+            layoutParams.addRule(below, 0);
+            layoutParams.addRule(left_of, 0);
+            layoutParams.addRule(right_of, 0);
+            view.setLayoutParams(layoutParams);
+            positionZoomResetButton(ui_rotation);
+
             view = main_activity.findViewById(R.id.focus_seekbar);
             layoutParams = (RelativeLayout.LayoutParams)view.getLayoutParams();
             layoutParams.addRule(left_of, R.id.zoom_seekbar);
@@ -1266,6 +1283,7 @@ public class MainUI {
                 if( main_activity.getPreview().supportsZoom() && sharedPreferences.getBoolean(PreferenceKeys.ShowZoomSliderControlsPreferenceKey, true) ) {
                     zoomSeekBar.setVisibility(visibility);
                 }
+                updateZoomResetButton();
                 if( main_activity.showManualFocusSeekbar(false) )
                     focusSeekBar.setVisibility(visibility);
                 if( main_activity.showManualFocusSeekbar(true) )
@@ -2056,6 +2074,80 @@ public class MainUI {
         zoomSeekBar.setProgress(main_activity.getPreview().getMaxZoom()-new_zoom);
         if( MyDebug.LOG )
             Log.d(TAG, "progress is now: " + zoomSeekBar.getProgress());
+        updateZoomResetButton();
+    }
+
+    /** Shows the "1x" zoom reset button only when the zoom slider is visible and the current zoom
+     *  is not already at 1x. All zoom changes (slider, pinch, volume keys) flow through
+     *  setSeekbarZoom(), so calling this from there keeps the button in sync.
+     */
+    public void updateZoomResetButton() {
+        View resetButton = main_activity.findViewById(R.id.zoom_reset_button);
+        SeekBar zoomSeekBar = main_activity.findViewById(R.id.zoom_seekbar);
+        boolean show = false;
+        // keying off the seekbar's visibility means we respect the "show zoom slider" preference,
+        // immersive mode and whether zoom is supported, all of which are handled elsewhere
+        if( zoomSeekBar.getVisibility() == View.VISIBLE && main_activity.getPreview().supportsZoom() ) {
+            // use the seekbar's target zoom (from its progress) rather than the live camera zoom, which
+            // lags behind during the zoom transition animation - otherwise the button wouldn't hide
+            // straight after a reset
+            int zoom_factor = main_activity.getPreview().getMaxZoom() - zoomSeekBar.getProgress();
+            float zoom_ratio = main_activity.getPreview().getZoomRatio(zoom_factor);
+            if( Math.abs(zoom_ratio - 1.0f) > 1.0e-5f ) {
+                show = true;
+            }
+        }
+        resetButton.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    /** Positions the "1x" zoom reset button just beyond the low-zoom end of the zoom slider (the top
+     *  end in portrait, the left end in landscape), keeping the button itself upright.
+     *  The zoom seekbar is rotated via setFixedRotation() - a render transform about its centre that
+     *  leaves its layout box unmoved - so we can't place the button with RelativeLayout rules. We run
+     *  after layout (post) and derive the slider's centre and rotation from its actual view geometry.
+     */
+    private void positionZoomResetButton(final float ui_rotation) {
+        final View button = main_activity.findViewById(R.id.zoom_reset_button);
+        final View seekBar = main_activity.findViewById(R.id.zoom_seekbar);
+        button.post(new Runnable() {
+            @Override
+            public void run() {
+                int ws = seekBar.getWidth();
+                int hs = seekBar.getHeight();
+                if( ws == 0 || hs == 0 )
+                    return; // seekbar not laid out yet - nothing sensible to align to
+                // centre of the seekbar, which is invariant under its rotation (default pivot)
+                float cx = seekBar.getX() + ws/2.0f;
+                float cy = seekBar.getY() + hs/2.0f;
+                double theta = Math.toRadians(seekBar.getRotation());
+                float ux = (float)Math.cos(theta);
+                float uy = (float)Math.sin(theta);
+
+                int wb = button.getWidth();
+                int hb = button.getHeight();
+                if( wb == 0 || hb == 0 ) {
+                    // button may be GONE (hidden at 1x) and hence unmeasured; measure it ourselves
+                    button.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                    wb = button.getMeasuredWidth();
+                    hb = button.getMeasuredHeight();
+                }
+
+                float scale = main_activity.getResources().getDisplayMetrics().density;
+                float gap = 8 * scale; // gap between the slider end and the button
+                // half the button's extent projected onto the slider axis, so it clears the end
+                float half_button = Math.abs(ux)*wb/2.0f + Math.abs(uy)*hb/2.0f;
+                float dist = ws/2.0f + gap + half_button;
+                // the -axis direction from the centre is screen-left at rotation 0 (landscape) and
+                // screen-up at rotation 90 (portrait) - i.e. the end the user asked for
+                float centre_x = cx - dist*ux;
+                float centre_y = cy - dist*uy;
+
+                button.setRotation(ui_rotation); // keep the "1x" text upright, like the other controls
+                button.setX(centre_x - wb/2.0f);
+                button.setY(centre_y - hb/2.0f);
+            }
+        });
     }
 
     public void changeSeekbar(int seekBarId, int change) {

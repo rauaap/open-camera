@@ -1882,6 +1882,17 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         applicationInterface.stopPanorama(true);
     }
 
+    public void clickedZoomReset(View view) {
+        if( MyDebug.LOG )
+            Log.d(TAG, "clickedZoomReset");
+        if( !preview.supportsZoom() )
+            return;
+        // drive the zoom via the seekbar (like volume-key zoom does), so the slider thumb, the actual
+        // zoom and the reset button's visibility all update together via the seekbar's listener
+        SeekBar zoomSeekBar = findViewById(R.id.zoom_seekbar);
+        zoomSeekBar.setProgress(preview.getMaxZoom() - preview.getZoomOneXFactor());
+    }
+
     public void clickedExposureLock(View view) {
         if( MyDebug.LOG )
             Log.d(TAG, "clickedExposureLock");
@@ -5112,6 +5123,7 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
             else {
                 zoomSeekBar.setVisibility(View.INVISIBLE); // should be INVISIBLE not GONE, as the focus_seekbar is aligned to be left to this; in future we might want this similarly for the exposure panel
             }
+            mainUI.updateZoomResetButton();
             if( MyDebug.LOG )
                 Log.d(TAG, "cameraSetup: time after setting up zoom: " + (System.currentTimeMillis() - debug_time));
 
@@ -5386,6 +5398,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
                     }
                     preview.zoomTo(new_zoom_factor, false, true);
                 }
+                // keep the "1x" reset button in sync with any slider-driven zoom (drag, volume keys, reset button)
+                mainUI.updateZoomResetButton();
             }
 
             @Override

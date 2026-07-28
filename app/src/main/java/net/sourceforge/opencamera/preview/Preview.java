@@ -2397,6 +2397,14 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
         return 0; // shouldn't happen but just in case, choose smallest zoom value
     }
 
+    /** Returns the zoom factor (index into the zoom_ratios array) corresponding to 1x zoom.
+     */
+    public int getZoomOneXFactor() {
+        if( zoom_ratios == null )
+            return 0;
+        return find1xZoom();
+    }
+
     public void setupBurstMode() {
         if( MyDebug.LOG )
             Log.d(TAG, "setupBurstMode()");
